@@ -1,0 +1,35 @@
+# Document Rebuild - Dependencies
+# Install with: pip install -r requirements.txt
+
+# Core
+PyMuPDF>=1.24.0
+fastapi>=0.111.0
+uvicorn>=0.30.0
+httpx>=0.27.0
+pydantic>=2.7.0
+pydantic-settings>=2.3.0
+
+# Document Processing
+python-docx>=1.1.0
+openpyxl>=3.1.0
+python-pptx>=0.6.23
+Pillow>=10.3.0
+
+# HTML & CSS
+beautifulsoup4>=4.12.0
+lxml>=5.2.0
+cssutils>=2.11.0
+jinja2>=3.1.0
+
+# Utilities
+pyyaml>=6.0
+rapidfuzz>=3.9.0
+aiofiles>=23.2.0
+rich>=13.7.0
+python-multipart>=0.0.6
+websockets>=12.0
+
+# Optional (for advanced output formats)
+reportlab>=4.0.0
+weasyprint>=60.0
+playwright>=1.44.0

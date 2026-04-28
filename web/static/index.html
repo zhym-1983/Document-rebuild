@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Document Rebuild Agent</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div id="app">
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">🪄</div>
+        <div class="logo-text">
+          <h1>Document Rebuild Agent</h1>
+          <span>Intelligent Document Reconstruction Engine</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <select id="langSelect" onchange="setLanguage(this.value)" class="lang-select">
+          <option value="zh" selected>中文</option>
+          <option value="en">English</option>
+        </select>
+        <div class="status-pill" id="statusIndicator">
+          <span class="status-dot"></span>
+          <span id="statusText">就绪</span>
+        </div>
+        <div class="model-pill" id="textModelBadge">
+          <span>📝</span>
+          <span id="textModelName">-</span>
+        </div>
+        <div class="model-pill" id="visionModelBadge" style="display:none;">
+          <span>👁</span>
+          <span id="visionModelName">-</span>
+        </div>
+        <button class="header-btn" onclick="toggleSettingsPanel()" title="设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="settings-overlay" id="settingsOverlay" onclick="toggleSettingsPanel()"></div>
+  <aside class="settings-panel" id="settingsPanel">
+    <div class="panel-header">
+      <h2>系统配置</h2>
+      <button class="panel-close" onclick="toggleSettingsPanel()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="settings-nav">
+      <button class="nav-item active" onclick="switchSettingsTab('llm', this)"><span>🔌</span><span>LLM 模型</span></button>
+      <button class="nav-item" onclick="switchSettingsTab('agent', this)"><span>🤖</span><span>智能体</span></button>
+      <button class="nav-item" onclick="switchSettingsTab('document', this)"><span>📄</span><span>文档解析</span></button>
+      <button class="nav-item" onclick="switchSettingsTab('output', this)"><span>💾</span><span>输出设置</span></button>
+    </div>
+    <div class="settings-body">
+      <div class="tab-content active" id="tab-llm">
+        <div class="form-section-title"><h3>选择提供商</h3></div>
+        <div class="provider-selector">
+          <label class="provider-option">
+            <input type="radio" name="provider" value="ollama" id="providerOllama" onchange="onProviderChange()">
+            <div class="provider-card"><div class="provider-icon">🦙</div><div class="provider-info"><div class="provider-name">Ollama</div><div class="provider-desc">本地运行，隐私优先</div></div></div>
+          </label>
+          <label class="provider-option">
+            <input type="radio" name="provider" value="api" id="providerApi" onchange="onProviderChange()">
+            <div class="provider-card"><div class="provider-icon">☁️</div><div class="provider-info"><div class="provider-name">API 接口</div><div class="provider-desc">OpenAI 兼容接口</div></div></div>
+          </label>
+        </div>
+        <div id="ollamaConfigSection" class="config-section">
+          <div class="form-group"><label>Ollama 服务地址</label><input type="text" id="cfgOllamaUrl" placeholder="http://localhost:11434" /><span class="field-hint">本地Ollama服务的URL地址</span></div>
+          <div class="form-group"><label>模型名称</label><div class="input-with-action"><input type="text" id="cfgOllamaModel" placeholder="qwen2.5:32b" /><button class="btn btn-sm" onclick="fetchOllamaModels()">刷新</button></div><div class="models-dropdown" id="ollamaModelsList"></div></div>
+          <div class="form-row"><div class="form-group flex-1"><label>温度</label><input type="number" id="cfgOllamaTemp" step="0.1" min="0" max="2" placeholder="0.3" /></div><div class="form-group flex-1"><label>上下文长度</label><input type="number" id="cfgOllamaCtx" step="1024" min="2048" max="128000" placeholder="32768" /></div></div>
+        </div>
+        <div id="apiConfigSection" class="config-section" style="display:none;">
+          <div class="form-group"><label>平台选择</label><select id="cfgApiPlatform" onchange="onPlatformChange()"><option value="custom">自定义</option><option value="minimax">MiniMax</option><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option><option value="bailian">百炼 (DashScope)</option><option value="moonshot">Moonshot (月之暗面)</option><option value="zhipu">智谱 (GLM)</option><option value="qwen">通义千问 (Qwen)</option><option value="siliconflow">SiliconFlow</option></select><span class="field-hint">选择平台后自动填充 URL 和默认模型</span></div>
+          <div class="form-group"><label>API Base URL</label><input type="text" id="cfgApiBaseUrl" placeholder="https://api.minimax.chat/v1" /><span class="field-hint">选择平台后自动填充，也可手动修改</span></div>
+          <div class="form-group"><label>API Key</label><div class="password-input"><input type="password" id="cfgApiKey" placeholder="sk-..." autocomplete="off" /><button class="toggle-pw-btn" onclick="togglePasswordVisibility(this)">👁</button></div></div>
+          <div class="form-group"><label>模型名称</label><input type="text" id="cfgApiModel" placeholder="MiniMax-M2.1" /><span class="field-hint">选择平台后自动填充默认模型，也可手动修改</span></div>
+          <div class="form-row"><div class="form-group flex-1"><label>Temperature</label><input type="number" id="cfgApiTemp" step="0.1" min="0" max="2" placeholder="0.3" /></div><div class="form-group flex-1"><label>Max Tokens</label><input type="number" id="cfgApiMaxTokens" step="512" min="256" max="128000" placeholder="8192" /></div></div>
+        </div>
+        <div class="test-section"><button class="btn btn-primary btn-full" id="btnTestConn" onclick="testConnection()"><span>🔗</span> 测试连接</button><div class="test-result" id="testResult"></div></div>
+        
+        <div class="form-section-title" style="margin-top: 24px;"><h3>视觉模型（用于图像分析）</h3></div>
+        <div class="form-group">
+          <label>视觉模型平台</label>
+          <select id="cfgVisionPlatform" onchange="onVisionPlatformChange()">
+            <option value="qwen3_6_plus">百炼 - Qwen3.6-Plus (推荐)</option>
+            <option value="bailian">百炼 - qwen-vl-plus</option>
+            <option value="qwen_vl_max">百炼 - qwen-vl-max</option>
+            <option value="openai">OpenAI - GPT-4o Vision</option>
+            <option value="custom">自定义</option>
+          </select>
+          <span class="field-hint">用于图像质量评估的视觉模型</span>
+        </div>
+        <div class="form-group"><label>视觉模型 API Key</label><div class="password-input"><input type="password" id="cfgVisionApiKey" placeholder="sk-..." autocomplete="off" /><button class="toggle-pw-btn" onclick="togglePasswordVisibility(this)">👁</button></div></div>
+        <div class="form-group"><label>视觉模型 Base URL</label><input type="text" id="cfgVisionBaseUrl" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" /><span class="field-hint">视觉模型API的基础地址</span></div>
+        <div class="form-section-title"><h3>视觉模型配置</h3></div>
+        <div class="checkbox-group">
+          <label class="checkbox-item"><input type="checkbox" id="cfgUseHybridMode" checked /><span>启用视觉模型评估（首次迭代使用）</span></label>
+        </div>
+        <div class="form-group"><label>视觉模型名称</label><input type="text" id="cfgVisionModel" placeholder="qwen-vl-plus" /><span class="field-hint">如: qwen-vl-plus, gpt-4o, qwen-vl-max</span></div>
+        <div class="form-row"><div class="form-group flex-1"><label>Temperature</label><input type="number" id="cfgVisionTemp" step="0.1" min="0" max="2" placeholder="0.1" /></div><div class="form-group flex-1"><label>Max Tokens</label><input type="number" id="cfgVisionMaxTokens" step="512" min="256" max="128000" placeholder="4096" /></div></div>
+        <div class="form-section-title" style="margin-top: 16px;"><h3>视觉模型优化选项</h3></div>
+        <div class="checkbox-group">
+          <label class="checkbox-item"><input type="checkbox" id="cfgSkipVisionIterations" checked /><span>迭代优化时跳过视觉评估（第2次及以后）</span></label>
+          <label class="checkbox-item"><input type="checkbox" id="cfgSkipVisionSingle" checked /><span>复用技能时跳过视觉评估</span></label>
+          <label class="checkbox-item"><input type="checkbox" id="cfgSkipSemanticLLM" checked /><span>使用快速文本比较（不调用LLM评估语义）</span></label>
+        </div>
+        <div class="test-section"><button class="btn btn-secondary btn-full" id="btnTestVisionConn" onclick="testVisionConnection()"><span>👁</span> 测试视觉模型连接</button><div class="test-result" id="visionTestResult"></div></div>
+      </div>
+      <div class="tab-content" id="tab-agent">
+        <div class="form-section-title"><h3>迭代设置</h3></div>
+        <div class="form-row"><div class="form-group flex-1"><label>最大迭代次数</label><input type="number" id="cfgMaxIter" min="1" max="50" placeholder="15" /><span class="field-hint">智能体自我优化的最大轮数</span></div><div class="form-group flex-1"><label>收敛阈值</label><input type="number" id="cfgThreshold" step="0.01" min="0.5" max="1.0" placeholder="0.92" /><span class="field-hint">达到此分数时停止优化</span></div></div>
+        <div class="form-section-title"><h3>相似度权重</h3></div>
+        <div class="form-row"><div class="form-group flex-1"><label>文本</label><input type="number" id="cfgTextWeight" step="0.05" min="0" max="1" placeholder="0.4" /></div><div class="form-group flex-1"><label>结构</label><input type="number" id="cfgStructWeight" step="0.05" min="0" max="1" placeholder="0.3" /></div><div class="form-group flex-1"><label>样式</label><input type="number" id="cfgStyleWeight" step="0.05" min="0" max="1" placeholder="0.3" /></div></div>
+        <div class="form-section-title"><h3>高级选项</h3></div>
+        <div class="form-row"><div class="form-group flex-1"><label>每批处理页数</label><input type="number" id="cfgChunkSize" min="1" max="10" placeholder="3" /></div><div class="form-group flex-1"><label>反思深度</label><input type="number" id="cfgReflectDepth" min="1" max="5" placeholder="2" /></div></div>
+        <div class="checkbox-group"><label class="checkbox-item"><input type="checkbox" id="cfgSkillEvolution" checked /><span>启用技能进化</span></label><label class="checkbox-item"><input type="checkbox" id="cfgSaveIntermediate" checked /><span>保存中间结果</span></label></div>
+      </div>
+      <div class="tab-content" id="tab-document">
+        <div class="form-section-title"><h3>图片处理</h3></div>
+        <div class="checkbox-group">
+          <label class="checkbox-item"><input type="checkbox" id="cfgExtractImages" checked /><span>提取图片</span></label>
+          <label class="checkbox-item"><input type="checkbox" id="cfgFilterSmallImages" checked /><span>过滤小图片</span></label>
+          <label class="checkbox-item"><input type="checkbox" id="cfgRemoveHeaderFooter" checked /><span>移除页眉页脚图片</span></label>
+          <label class="checkbox-item"><input type="checkbox" id="cfgSeamlessStitch" checked /><span>分割图片无缝拼接</span></label>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1"><label>图片提取DPI</label><input type="number" id="cfgImageDPI" min="72" max="300" step="10" placeholder="150" /><span class="field-hint">影响图片提取清晰度</span></div>
+          <div class="form-group flex-1"><label>小图片阈值(px)</label><input type="number" id="cfgMinImageSize" min="10" max="500" step="10" placeholder="50" /><span class="field-hint">小于此尺寸的图片将被过滤</span></div>
+        </div>
+        <div class="form-section-title"><h3>表格与布局</h3></div>
+        <div class="checkbox-group">
+          <label class="checkbox-item"><input type="checkbox" id="cfgExtractTables" checked /><span>提取表格</span></label>
+          <label class="checkbox-item"><input type="checkbox" id="cfgPreserveLayout" checked /><span>保持原始布局</span></label>
+        </div>
+      </div>
+      <div class="tab-content" id="tab-output">
+        <div class="form-group"><label>输出格式</label><select id="cfgOutputFormat"><option value="html">HTML</option><option value="docx">DOCX</option><option value="pdf">PDF</option></select></div>
+        <div class="form-group"><label>输出目录</label><input type="text" id="cfgOutputDir" placeholder="output" /></div>
+      </div>
+    </div>
+    <div class="settings-footer"><button class="btn btn-primary btn-full" onclick="saveAllConfig()"><span>💾</span> 保存配置</button><span class="save-status" id="saveStatus"></span></div>
+  </aside>
+
+  <main class="app-main">
+    <div class="main-container">
+
+      <!-- Row 1: Upload -->
+      <div class="card upload-card">
+          <div class="card-head">
+            <span class="card-emoji">📄</span>
+            <div><h3>文档上传</h3><p>支持 PDF、DOCX、XLSX、PPTX</p></div>
+          </div>
+          <div class="card-content">
+            <div class="upload-zone" id="uploadZone">
+              <input type="file" id="fileUpload" accept=".pdf,.docx,.xlsx,.pptx" onchange="uploadFile(this)" />
+              <div class="upload-hint">
+                <div class="upload-icon">📁</div>
+                <strong>点击或拖拽文件</strong>
+                <span>PDF · DOCX · XLSX · PPTX</span>
+              </div>
+            </div>
+            <input type="hidden" id="filePath" value="" />
+            <div class="file-info" id="fileInfo" style="display:none;">
+              <div class="file-icon-sm">📄</div>
+              <div class="file-details"><div class="file-name" id="fileName">-</div><div class="file-meta" id="fileMeta">-</div></div>
+              <button class="remove-btn" onclick="clearFile()">✕</button>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="card task-card">
+          <div class="card-head">
+            <span class="card-emoji">📝</span>
+            <div><h3>处理要求</h3><p>定义文档重构的目标</p></div>
+          </div>
+          <div class="card-content">
+            <div class="task-field">
+              <label class="task-field-label">任务描述</label>
+              <textarea id="taskDescription" rows="4" placeholder="例如：将文档转换为结构化的HTML，保留原文的格式和样式..."></textarea>
+            </div>
+            <div class="language-selector">
+              <label class="task-field-label">目标语言</label>
+              <select id="targetLanguage" class="language-select">
+                <option value="">保持原文</option>
+                <option value="zh-CN" selected>中文 (简体)</option>
+                <option value="zh-TW">中文 (繁體)</option>
+                <option value="en">English</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+                <option value="fr">Français</option>
+                <option value="de">Deutsch</option>
+                <option value="es">Español</option>
+              </select>
+              <small class="field-hint">模型将按目标语言规则转换文本，专业术语保留英文</small>
+            </div>
+            <div class="task-templates"><span class="template-label">快速模板</span><button class="template-btn" onclick="useTemplate('basic')">基础重构</button><button class="template-btn" onclick="useTemplate('optimize')">优化美化</button><button class="template-btn" onclick="useTemplate('sensitive')">去除敏感词</button></div>
+          </div>
+        </div>
+
+        <div class="card action-card">
+          <div class="card-head">
+            <span class="card-emoji">🚀</span>
+            <div><h3>任务控制</h3><p>启动与管理重构任务</p></div>
+          </div>
+          <div class="card-content">
+            <button class="btn btn-start" id="btnStart" onclick="startAgent()">🚀 开始重构</button>
+            <div class="action-controls">
+              <button class="btn btn-ctrl" id="btnPause" onclick="pauseAgent()" disabled title="暂停">
+                <span class="ctrl-icon">⏸</span><span class="ctrl-label">暂停</span>
+              </button>
+              <button class="btn btn-ctrl" id="btnResume" onclick="resumeAgent()" disabled title="继续">
+                <span class="ctrl-icon">▶</span><span class="ctrl-label">继续</span>
+              </button>
+              <button class="btn btn-ctrl btn-ctrl-stop" id="btnInterrupt" onclick="interruptAgent()" disabled title="中断">
+                <span class="ctrl-icon">⏹</span><span class="ctrl-label">中断</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      <!-- Row 2: Status -->
+      <div class="card status-card">
+          <div class="card-head">
+            <span class="card-emoji">📊</span>
+            <div><h3>实时状态</h3><p>任务执行情况</p></div>
+          </div>
+          <div class="card-content">
+            <div class="stats-grid">
+              <div class="stat-item"><div class="stat-label">文档</div><div class="stat-value" id="statFilename">-</div></div>
+              <div class="stat-item"><div class="stat-label">页数</div><div class="stat-value" id="statPages">-</div></div>
+              <div class="stat-item"><div class="stat-label">模型</div><div class="stat-value" id="statModelMode">-</div></div>
+              <div class="stat-item"><div class="stat-label">当前迭代</div><div class="stat-value" id="statIteration">0 / 0</div></div>
+              <div class="stat-item highlight"><div class="stat-label">最佳分数</div><div class="stat-value" id="statBestScore">0.000</div></div>
+              <div class="stat-item"><div class="stat-label">最佳迭代</div><div class="stat-value" id="statBestIter">-</div></div>
+              <div class="stat-item"><div class="stat-label">耗时</div><div class="stat-value" id="statElapsed">0s</div></div>
+            </div>
+            <div class="progress-section">
+              <div class="progress-header"><span>总体进度</span><span id="progressPercent">0%</span></div>
+              <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+              <div class="progress-substate" id="progressSubstate">等待任务启动</div>
+              <div class="activity-indicator" id="currentActivity">-</div>
+            </div>
+            <div class="logs-wrapper status-logs" id="statusLogContainer">
+              <div class="log-entry info">系统就绪，等待任务...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card evolution-card">
+          <div class="card-head">
+            <span class="card-emoji">🧬</span>
+            <div><h3>技能进化</h3><p>智能体能力提升</p></div>
+          </div>
+          <div class="card-content">
+            <div class="evolution-grid">
+              <div class="evo-item"><span class="evo-icon">💡</span><div class="evo-info"><div class="evo-label">提示词增强</div><div class="evo-value" id="skillPrompts">0</div></div></div>
+              <div class="evo-item"><span class="evo-icon">🎨</span><div class="evo-info"><div class="evo-label">CSS模板</div><div class="evo-value" id="skillCss">0</div></div></div>
+              <div class="evo-item"><span class="evo-icon">📏</span><div class="evo-info"><div class="evo-label">硬规则</div><div class="evo-value" id="skillRules">0</div></div></div>
+              <div class="evo-item"><span class="evo-icon">♟️</span><div class="evo-info"><div class="evo-label">策略</div><div class="evo-value" id="skillStrategies">0</div></div></div>
+              <div class="evo-item"><span class="evo-icon">🔄</span><div class="evo-info"><div class="evo-label">进化次数</div><div class="evo-value" id="skillEvolutions">0</div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: Chart -->
+      <div class="card chart-card">
+        <div class="card-head">
+          <span class="card-emoji">📈</span>
+          <div><h3>分数趋势</h3><p>迭代优化效果</p></div>
+        </div>
+        <div class="card-content">
+          <div class="chart-container"><canvas id="scoreChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Row 4: History -->
+      <div class="card history-card">
+          <div class="card-head">
+            <span class="card-emoji">📜</span>
+            <div><h3>迭代历史</h3><p>点击行查看对应迭代预览</p></div>
+          </div>
+          <div class="card-content">
+            <div class="history-table">
+              <table>
+                <thead><tr><th>#</th><th>总分</th><th>文本</th><th>结构</th><th>样式</th><th>耗时</th></tr></thead>
+                <tbody id="iterTableBody"><tr><td colspan="6" class="empty-cell">等待任务启动...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card preview-card">
+          <div class="card-head">
+            <span class="card-emoji">🖼</span>
+            <div><h3>HTML预览</h3><p>实时查看重构结果</p></div>
+            <div class="card-actions">
+              <select id="previewIterSelect" onchange="loadIterationHTML(this.value)" class="iter-select"><option value="-1">最新版本</option></select>
+              <button class="btn btn-icon-only" onclick="refreshPreview()" title="刷新">🔄</button>
+              <button class="btn btn-icon-only" onclick="openHTMLNewTab()" title="新窗口打开">↗</button>
+              <button class="btn btn-sm" onclick="openHTMLEditor()" title="编辑HTML">✏️ 编辑</button>
+              <button class="btn btn-sm btn-export" onclick="exportDocument('docx')" title="导出DOCX">📄 DOCX</button>
+              <button class="btn btn-sm btn-export" onclick="exportDocument('pdf')" title="导出PDF">📕 PDF</button>
+            </div>
+          </div>
+          <div class="card-content">
+            <div class="preview-wrapper">
+              <iframe id="htmlPreview" sandbox="allow-same-origin"></iframe>
+              <div class="preview-empty" id="previewEmpty"><div class="empty-icon">📄</div><div>等待HTML生成...</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card logs-card">
+          <div class="card-head">
+            <span class="card-emoji">📝</span>
+            <div><h3>运行日志</h3><p>查看系统运行状态</p></div>
+            <button class="btn btn-icon-only" onclick="clearLogs()" title="清空">🗑</button>
+          </div>
+          <div class="card-content">
+            <div class="logs-wrapper" id="logContainer">
+            </div>
+          </div>
+        </div>
+
+    </div>
+  </main>
+
+  <!-- HTML编辑器弹窗 -->
+  <div id="htmlEditorModal" class="editor-modal" style="display:none;">
+    <div class="editor-toolbar">
+      <div class="editor-toolbar-left">
+        <span class="editor-title">✏️ HTML编辑器</span>
+      </div>
+      <div class="editor-toolbar-buttons">
+        <button class="btn btn-sm" id="btnInsertImage" onclick="insertLocalImage()">🖼 插入图片</button>
+        <button class="btn btn-sm" onclick="editorDeleteSelected()">🗑 删除选中</button>
+        <button class="btn btn-sm" onclick="editorUndo()">↩️ 撤销</button>
+        <div class="toolbar-divider"></div>
+        <button class="btn btn-sm btn-primary" onclick="saveEditedHTML()">💾 保存</button>
+        <button class="btn btn-sm" onclick="closeEditor()">✖ 关闭</button>
+      </div>
+    </div>
+    <div class="editor-container">
+      <div class="editor-pdf-panel">
+        <div class="pdf-toolbar">
+          <button class="btn btn-icon" onclick="pdfEditorPrevPage()">◀</button>
+          <span id="pdfEditorPageNum">1</span> / <span id="pdfEditorPageCount">1</span>
+          <button class="btn btn-icon" onclick="pdfEditorNextPage()">▶</button>
+        </div>
+        <div class="pdf-viewer">
+          <iframe id="pdfEditorFrame" class="pdf-iframe"></iframe>
+        </div>
+      </div>
+      <div class="editor-html-panel">
+        <div class="html-toolbar">
+          <span>HTML编辑</span>
+        </div>
+        <div class="html-editor" id="htmlEditor" contenteditable="true"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+<script>console.log("openHTMLEditor defined:", typeof openHTMLEditor);</script>
+</body>
+</html>

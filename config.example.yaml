@@ -1,0 +1,68 @@
+# Document Rebuild 配置示例
+# 复制此文件为 config.yaml 并填入你的 API 密钥
+
+agent:
+  convergence_threshold: 0.92  # 收敛阈值，0-1之间，越高质量要求越高
+  max_iterations: 3  # 最大迭代次数
+  page_chunk_size: 3  # 每块处理的页数（越多越快但越不精确）
+  reflection_depth: 2  # 反思深度
+  skill_evolution_enabled: true  # 是否启用技能进化
+  use_hybrid_mode: true  # 是否使用混合模式
+  similarity_weights:  # 各维度权重
+    text: 0.4  # 文本相似度权重
+    structure: 0.3  # 结构权重
+    style: 0.3  # 样式权重
+
+document:
+  extract_images: true  # 是否提取图片
+  extract_tables: true  # 是否提取表格
+  filter_small_images: true  # 是否过滤小图片
+  min_image_size: 300  # 最小图片尺寸（像素）
+  image_dpi: 150  # 图片DPI
+  preserve_layout: true  # 是否保留布局
+  remove_header_footer_images: true  # 是否移除页眉页脚图片
+  seamless_image_stitch: true  # 是否无缝拼接图片
+
+llm:
+  provider: api  # api 或 ollama
+  api:
+    api_key: "YOUR_API_KEY_HERE"  # DeepSeek API 密钥
+    base_url: "https://api.deepseek.com/v1"  # API 地址
+    model: "deepseek-chat"  # 模型名称
+    max_tokens: 4096  # 最大输出 Token
+    temperature: 0.1  # 温度参数，越低越确定性
+  ollama:  # 本地 Ollama 配置（可选）
+    base_url: "http://localhost:11434"
+    model: "qwen3.5:9b"
+    num_ctx: 32768
+    temperature: 0.1
+
+# 多视觉模型配置（可选，用于更精确的质量评估）
+multi_vision:
+  enabled: false  # 是否启用视觉模型
+  api_key: "YOUR_VISION_API_KEY_HERE"  # 阿里云视觉 API 密钥
+  base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+  model: "qwen3.6-plus"
+  max_tokens: 4096
+  temperature: 0.1
+  skip_during_iterations: true  # 在迭代过程中是否跳过视觉评估
+  skip_during_single_iteration: true  # 单次迭代时是否跳过
+  skip_semantic_llm: true  # 是否跳过语义LLM评估
+
+output:
+  dir: output  # 输出目录
+  save_intermediate: true  # 是否保存中间结果
+
+pdf:  # PDF 解析配置（与 document 相同）
+  extract_images: true
+  extract_tables: true
+  filter_small_images: true
+  min_image_size: 300
+  image_dpi: 150
+  preserve_layout: true
+  remove_header_footer_images: true
+  seamless_image_stitch: true
+
+web:
+  host: "0.0.0.0"  # 监听地址
+  port: 8767  # 端口号
